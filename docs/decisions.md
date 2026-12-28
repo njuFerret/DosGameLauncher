@@ -281,5 +281,6 @@
 - 实现：`.github/workflows/build.yml` 移除 `jurplel/install-qt-action` 与 Qt 自带工具链定位步骤，改为「Fetch Qt 6.8.4 & MinGW 13.1.0 toolchain」：读 dev 分支 `libraries_version.txt` 解析 mingw/prefix/llvm，直连下载（校验 7z magic / 版本文件内容）MinGW 7z 与 `qt-v6.8.4` 预编译包，解压后探测 `6.8.4\qt\bin\qmake.exe` 与 `MinGW\bin\g++.exe`，写 `QT_DIR`/`MINGW_BIN` 供 `build.bat` 使用；附带复制 Qt 运行时 OpenSSL DLL（若存在）。Qt 版本固定 `6.8.4`，不跟随 dev 的 6.8.6。
 - 后续调整：用户明确 CI 中不需要 gh-proxy 代理，已去掉 `GH_PROXY` 与代理/回退逻辑，改为纯直连下载（仍保留 7z magic 与版本文件校验）。
 - 后续调整：用户要求不在 workflow 中固定版本，改为仿照 `libraries_version.txt` 的本地配置文件 `toolchain_version.txt`（`qt_repo`、`qt`、`llvm`、`mingw`、`mingw_link_prefix`），workflow 解析该文件构造下载 URL 与解压路径；以后升级 Qt / MinGW 只改此文件。README 补「CI 工具链版本配置」小节。
+- 后续调整：将 `toolchain_version.txt` 移至 `.github/workflows/` 目录（与 workflow 同目录），同步更新 workflow 读取路径与 README 说明。
 - 验证：Python 模拟版本解析与 URL 拼接，与 Release 实际资产完全一致；YAML 结构平平无 TAB/行尾空格；无本机路径残留。本地构建脚本未改。待推送后 CI 实跑验证。
 

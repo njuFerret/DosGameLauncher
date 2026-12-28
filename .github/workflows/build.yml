@@ -10,7 +10,7 @@ on:
 permissions:
   contents: write
 
-# Versions are defined in toolchain_version.txt (key=value, modeled after
+# Versions are defined in .github/workflows/toolchain_version.txt (key=value, modeled after
 # njuFerret/qt6_mingw_build's libraries_version.txt). Edit that file to switch
 # Qt / MinGW / LLVM versions without touching this workflow.
 
@@ -48,8 +48,8 @@ jobs:
             if ($LASTEXITCODE -ne 0 -or -not (Test-Is7z $out)) { throw "Download failed: $url" }
           }
 
-          # 1) Parse toolchain_version.txt from the repository root
-          $verFile = Join-Path $env:GITHUB_WORKSPACE 'toolchain_version.txt'
+          # 1) Parse toolchain_version.txt next to this workflow
+          $verFile = Join-Path $env:GITHUB_WORKSPACE '.github/workflows/toolchain_version.txt'
           if (-not (Test-Path $verFile)) { throw "Missing version file: $verFile" }
           $verText = Get-Content -Path $verFile -Raw
           $map = @{}
