@@ -10,10 +10,9 @@ on:
 permissions:
   contents: write
 
-env:
-  # Versions are defined in toolchain_version.txt (key=value, modeled after
-  # njuFerret/qt6_mingw_build's libraries_version.txt). Edit that file to switch
-  # Qt / MinGW / LLVM versions without touching this workflow.
+# Versions are defined in toolchain_version.txt (key=value, modeled after
+# njuFerret/qt6_mingw_build's libraries_version.txt). Edit that file to switch
+# Qt / MinGW / LLVM versions without touching this workflow.
 
 jobs:
   build:
