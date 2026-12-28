@@ -11,14 +11,9 @@ permissions:
   contents: write
 
 env:
-  # Toolchain source: njuFerret/qt6_mingw_build (dev branch)
-  #   - libraries_version.txt defines the MinGW 13.1.0 toolchain and download prefix
-  #   - Release qt-v6.8.4 ships the Qt 6.8.4 build compiled with that exact MinGW
-  # This project pins Qt 6.8.4 on purpose (do NOT follow dev's libraries_version.txt qt=6.8.6).
-  QT_TOOLS_REPO: njuFerret/qt6_mingw_build
-  QT_TOOLS_BRANCH: dev
-  QT_VERSION: '6.8.4'
-  GH_PROXY: 'https://gh-proxy.org/'
+  # Versions are defined in toolchain_version.txt (key=value, modeled after
+  # njuFerret/qt6_mingw_build's libraries_version.txt). Edit that file to switch
+  # Qt / MinGW / LLVM versions without touching this workflow.
 
 jobs:
   build:
@@ -27,15 +22,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Download through gh-proxy.org (with direct fallback). Both the MinGW toolchain
-      # and the Qt 6.8.4 build come from the njuFerret/qt6_mingw_build ecosystem so their
-      # CRT/ABI match; using the runner's preinstalled C:\mingw64 (GCC 15.2.0) breaks linking.
-      - name: Fetch Qt 6.8.4 & MinGW 13.1.0 toolchain
+      # Both the MinGW toolchain and the Qt build come from the njuFerret/qt6_mingw_build
+      # ecosystem so their CRT/ABI match; using the runner's preinstalled C:\mingw64
+      # breaks linking with undefined reference to __imp___argc.
+      - name: Fetch Qt & MinGW toolchain
         shell: pwsh
         id: toolchain
         run: |
           $ErrorActionPreference = 'Stop'
-          $proxy = "${{ env.GH_PROXY }}"
 
           function Test-Is7z([string]$path) {
             if (-not (Test-Path $path)) { return $false }
@@ -49,29 +43,16 @@ jobs:
             } finally { $fs.Dispose() }
           }
 
-          function Get-WithFallback([string]$url, [string]$out) {
-            Write-Host "Downloading via gh-proxy: $url"
-            curl.exe -fL --connect-timeout 30 --max-time 1800 --retry 3 -o $out "${proxy}${url}"
-            if ($LASTEXITCODE -eq 0 -and (Test-Is7z $out)) { return }
-            Write-Host "gh-proxy failed or not a valid 7z, fallback to direct"
+          function Get-WithCheck([string]$url, [string]$out) {
+            Write-Host "Downloading: $url"
             curl.exe -fL --connect-timeout 30 --max-time 1800 --retry 3 -o $out $url
             if ($LASTEXITCODE -ne 0 -or -not (Test-Is7z $out)) { throw "Download failed: $url" }
           }
 
-          function Read-WithFallback([string]$url, [string]$out) {
-            curl.exe -fsSL --connect-timeout 20 --max-time 120 -o $out "${proxy}${url}"
-            if ($LASTEXITCODE -eq 0 -and (Select-String -Path $out -Pattern '^mingw\s*=' -Quiet)) { return }
-            curl.exe -fsSL --connect-timeout 20 --max-time 120 -o $out $url
-            if ($LASTEXITCODE -ne 0 -or -not (Select-String -Path $out -Pattern '^mingw\s*=' -Quiet)) {
-              throw "Read failed: $url"
-            }
-          }
-
-          # 1) Read libraries_version.txt from dev branch for the MinGW version/prefix
-          $verUrl = "https://raw.githubusercontent.com/${{ env.QT_TOOLS_REPO }}/${{ env.QT_TOOLS_BRANCH }}/libraries_version.txt"
-          $verFile = Join-Path $env:RUNNER_TEMP 'libraries_version.txt'
-          Read-WithFallback $verUrl $verFile
-          $verText = (Get-Content -Path $verFile -Raw)
+          # 1) Parse toolchain_version.txt from the repository root
+          $verFile = Join-Path $env:GITHUB_WORKSPACE 'toolchain_version.txt'
+          if (-not (Test-Path $verFile)) { throw "Missing version file: $verFile" }
+          $verText = Get-Content -Path $verFile -Raw
           $map = @{}
           foreach ($line in ($verText -split "`n")) {
             $clean = ($line -replace '#.*$', '').Trim()
@@ -79,28 +60,30 @@ jobs:
               $map[$Matches[1]] = $Matches[2].Trim()
             }
           }
+          $qt = $map['qt']
+          $llvm = $map['llvm']
           $mingw = $map['mingw']
           $mingwPrefix = $map['mingw_link_prefix']
-          $llvm = $map['llvm']
-          if (-not $mingw -or -not $mingwPrefix -or -not $llvm) {
-            throw "Cannot parse mingw / mingw_link_prefix / llvm from libraries_version.txt"
+          $qtRepo = $map['qt_repo']
+          foreach ($k in @('qt', 'llvm', 'mingw', 'mingw_link_prefix', 'qt_repo')) {
+            if (-not $map[$k]) { throw "Missing key '$k' in toolchain_version.txt" }
           }
-          Write-Host "MinGW from libraries_version.txt: $mingw"
+          Write-Host "Toolchain: qt=$qt llvm=$llvm mingw=$mingw"
           Write-Host "MinGW prefix: $mingwPrefix"
-          Write-Host "LLVM from libraries_version.txt: $llvm"
+          Write-Host "Qt repo: $qtRepo"
 
-          # 2) Download MinGW 13.1.0 and the matching prebuilt Qt 6.8.4 package
+          # 2) Download MinGW and the matching prebuilt Qt package
           $work = Join-Path $env:RUNNER_TEMP 'qt_tools'
           New-Item -ItemType Directory -Force -Path $work | Out-Null
           $mingw7z = Join-Path $work 'mingw.7z'
           $qt7z = Join-Path $work 'qt.7z'
-          Get-WithFallback "$mingwPrefix/$mingw.7z" $mingw7z
+          Get-WithCheck "$mingwPrefix/$mingw.7z" $mingw7z
 
-          $qtAsset = "${{ env.QT_VERSION }}_llvm-${llvm}_${mingw}.7z"
-          $qtUrl = "https://github.com/${{ env.QT_TOOLS_REPO }}/releases/download/qt-v${{ env.QT_VERSION }}/$qtAsset"
-          Get-WithFallback $qtUrl $qt7z
+          $qtAsset = "${qt}_llvm-${llvm}_${mingw}.7z"
+          $qtUrl = "https://github.com/${qtRepo}/releases/download/qt-v${qt}/$qtAsset"
+          Get-WithCheck $qtUrl $qt7z
 
-          # 3) Extract: MinGW 7z -> <work>\MinGW\bin ; Qt 7z -> <work>\<QT_VERSION>\qt
+          # 3) Extract: MinGW 7z -> <work>\MinGW\bin ; Qt 7z -> <work>\<qt>\qt
           $sevenZip = 'C:\Program Files\7-Zip\7z.exe'
           if (-not (Test-Path $sevenZip)) { $sevenZip = '7z' }
           & $sevenZip x -y -o"$work" "$mingw7z" | Out-Null
@@ -108,7 +91,7 @@ jobs:
           & $sevenZip x -y -o"$work" "$qt7z" | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "Failed to extract Qt" }
 
-          $qtDir = Join-Path $work "${{ env.QT_VERSION }}/qt"
+          $qtDir = Join-Path $work "$qt/qt"
           $mingwBin = Join-Path $work 'MinGW/bin'
           if (-not (Test-Path "$qtDir/bin/qmake.exe")) {
             $found = Get-ChildItem -Path $work -Recurse -Filter 'qmake.exe' |

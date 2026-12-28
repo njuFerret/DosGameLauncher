@@ -278,6 +278,8 @@
 ### 调整：CI 改用 njuFerret/qt6_mingw_build 的 Qt 6.8.4 + MinGW 13.1.0（2026-12-28）
 - 用户要求：CI 所需 MinGW 与 Qt 从 `https://github.com/njuFerret/qt6_mingw_build` 的 `dev` 分支体系获得；参照该库 `libraries_version.txt` 与 `.github/workflows/build.yml`；该库 Qt 已更新到 6.8.6，但本项目固定 6.8.4；GitHub 下载走 `https://gh-proxy.org` 加速。
 - 事实：`dev` 分支 `libraries_version.txt` 给出 `mingw=MinGW-x86_64-13.1.0-release-posix-seh-ucrt-rt_v11-rev1_fix2`、`mingw_link_prefix=https://github.com/njuFerret/actions/releases/download/deps`、`llvm=19.1.5`、`qt=6.8.6`；Release `qt-v6.8.4` 提供同源预编译包 `6.8.4_llvm-19.1.5_MinGW-x86_64-13.1.0-release-posix-seh-ucrt-rt_v11-rev1_fix2.7z`（286 MB，该 Qt 用同一套 MinGW 13.1.0 编译）。Qt 包解压顶层为 `6.8.4\qt`（本地 `D:\Dev\Qt\6.8.4\qt` 即此包）。
-- 实现：`.github/workflows/build.yml` 移除 `jurplel/install-qt-action` 与 Qt 自带工具链定位步骤，改为「Fetch Qt 6.8.4 & MinGW 13.1.0 toolchain」：读 dev 分支 `libraries_version.txt` 解析 mingw/prefix/llvm，经 gh-proxy（校验 7z magic / 版本文件内容，失败回退直连）下载 MinGW 7z 与 `qt-v6.8.4` 预编译包，解压后探测 `6.8.4\qt\bin\qmake.exe` 与 `MinGW\bin\g++.exe`，写 `QT_DIR`/`MINGW_BIN` 供 `build.bat` 使用；附带复制 Qt 运行时 OpenSSL DLL（若存在）。Qt 版本固定 `6.8.4`，不跟随 dev 的 6.8.6。
+- 实现：`.github/workflows/build.yml` 移除 `jurplel/install-qt-action` 与 Qt 自带工具链定位步骤，改为「Fetch Qt 6.8.4 & MinGW 13.1.0 toolchain」：读 dev 分支 `libraries_version.txt` 解析 mingw/prefix/llvm，直连下载（校验 7z magic / 版本文件内容）MinGW 7z 与 `qt-v6.8.4` 预编译包，解压后探测 `6.8.4\qt\bin\qmake.exe` 与 `MinGW\bin\g++.exe`，写 `QT_DIR`/`MINGW_BIN` 供 `build.bat` 使用；附带复制 Qt 运行时 OpenSSL DLL（若存在）。Qt 版本固定 `6.8.4`，不跟随 dev 的 6.8.6。
+- 后续调整：用户明确 CI 中不需要 gh-proxy 代理，已去掉 `GH_PROXY` 与代理/回退逻辑，改为纯直连下载（仍保留 7z magic 与版本文件校验）。
+- 后续调整：用户要求不在 workflow 中固定版本，改为仿照 `libraries_version.txt` 的本地配置文件 `toolchain_version.txt`（`qt_repo`、`qt`、`llvm`、`mingw`、`mingw_link_prefix`），workflow 解析该文件构造下载 URL 与解压路径；以后升级 Qt / MinGW 只改此文件。README 补「CI 工具链版本配置」小节。
 - 验证：Python 模拟版本解析与 URL 拼接，与 Release 实际资产完全一致；YAML 结构平平无 TAB/行尾空格；无本机路径残留。本地构建脚本未改。待推送后 CI 实跑验证。
 

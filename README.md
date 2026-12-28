@@ -197,6 +197,7 @@ DosGameLauncher.pro         qmake 工程文件（与 CMakeLists.txt 等价）
 build.bat                   CMake + Ninja + windeployqt 一键构建
 qmake_build.bat             qmake + mingw32-make + windeployqt 一键构建
 .github/workflows/          GitHub Actions 自动构建与发版
+toolchain_version.txt       CI 工具链版本配置（Qt / LLVM / MinGW 版本与下载源）
 README.md                   本文件
 ENGINEERING.md              详细工程说明（架构、模块、算法、文件格式、扩展指南）
 docs/decisions.md           需求盘问决策记录
@@ -205,6 +206,10 @@ LICENSE                     MIT 许可证
 THIRD_PARTY_NOTICES.md      第三方组件与授权说明
 .gitignore                  忽略构建产物与运行时目录
 ```
+
+### CI 工具链版本配置
+
+GitHub Actions 从 [njuFerret/qt6_mingw_build](https://github.com/njuFerret/qt6_mingw_build) 的预编译发布中获取与之配套的 Qt 与 MinGW 工具链（保证 CRT/ABI 一致）。所用版本集中写在根目录的 `toolchain_version.txt`（`key=value` 格式，仿照该库的 `libraries_version.txt`）：`qt`、`llvm`、`mingw`、`mingw_link_prefix`、`qt_repo`。日后升级 Qt 或编译器只需修改此文件，无需改动 `.github/workflows/build.yml`；注意 `qt` 须与 Release `qt-v<qt>` 中 `<qt>_llvm-<llvm>_<mingw>.7z` 的文件名一致。
 
 ### 从仓库源码编译
 

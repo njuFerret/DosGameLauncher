@@ -1,0 +1,11 @@
+# CI 工具链版本配置（格式仿照 njuFerret/qt6_mingw_build 的 libraries_version.txt）
+# 版本值来源：https://github.com/njuFerret/qt6_mingw_build 的 dev 分支
+# 本项目固定 qt=6.8.4（不跟随上游 dev 分支升级到 6.8.6）。
+# 变更 Qt / MinGW / LLVM 版本时只改本文件，无需改动 .github/workflows/build.yml。
+# 注意：qt 须与 Release qt-v<qt> 中的 <qt>_llvm-<llvm>_<mingw>.7z 文件名一致。
+
+qt_repo=njuFerret/qt6_mingw_build
+qt=6.8.4
+llvm=19.1.5
+mingw=MinGW-x86_64-13.1.0-release-posix-seh-ucrt-rt_v11-rev1_fix2
+mingw_link_prefix=https://github.com/njuFerret/actions/releases/download/deps
