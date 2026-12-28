@@ -10,6 +10,16 @@ on:
 permissions:
   contents: write
 
+env:
+  # Toolchain source: njuFerret/qt6_mingw_build (dev branch)
+  #   - libraries_version.txt defines the MinGW 13.1.0 toolchain and download prefix
+  #   - Release qt-v6.8.4 ships the Qt 6.8.4 build compiled with that exact MinGW
+  # This project pins Qt 6.8.4 on purpose (do NOT follow dev's libraries_version.txt qt=6.8.6).
+  QT_TOOLS_REPO: njuFerret/qt6_mingw_build
+  QT_TOOLS_BRANCH: dev
+  QT_VERSION: '6.8.4'
+  GH_PROXY: 'https://gh-proxy.org/'
+
 jobs:
   build:
     runs-on: windows-latest
@@ -17,45 +27,122 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Qt 6.8 LTS (6.8.3 is the latest 6.8.x on the official online repository)
-      # with the win64_mingw kit + MinGW 13.1.0 toolchain. Satisfies find_package(Qt6 6.8).
-      - name: Install Qt (MinGW)
-        id: install-qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: '6.8.3'
-          arch: 'win64_mingw'
-          tools: 'tools_mingw1310,qt.tools.win64_mingw1310'
-          cache: true
-          add-tools-to-path: true
-
-      # Use the MinGW 13.1.0 toolchain shipped with Qt, NOT the runner's preinstalled
-      # C:\mingw64\bin (GCC 15.2.0), whose CRT is incompatible with Qt's mingw_64 libs
-      # (would fail linking libQt6EntryPoint.a with undefined reference to __imp___argc).
-      - name: Locate Qt MinGW toolchain
+      # Download through gh-proxy.org (with direct fallback). Both the MinGW toolchain
+      # and the Qt 6.8.4 build come from the njuFerret/qt6_mingw_build ecosystem so their
+      # CRT/ABI match; using the runner's preinstalled C:\mingw64 (GCC 15.2.0) breaks linking.
+      - name: Fetch Qt 6.8.4 & MinGW 13.1.0 toolchain
         shell: pwsh
-        id: mingw
+        id: toolchain
         run: |
-          $tools = $env:IQTA_TOOLS
-          if (-not $tools) {
-            $qtRoot = "${{ steps.install-qt.outputs.qt-root-dir }}"
-            $tools = Join-Path (Split-Path (Split-Path $qtRoot -Parent) -Parent) 'Tools'
+          $ErrorActionPreference = 'Stop'
+          $proxy = "${{ env.GH_PROXY }}"
+
+          function Test-Is7z([string]$path) {
+            if (-not (Test-Path $path)) { return $false }
+            $fs = [System.IO.File]::OpenRead($path)
+            try {
+              $bytes = New-Object byte[] 6
+              $n = $fs.Read($bytes, 0, 6)
+              # 7z magic: 37 7A BC AF 27 1C
+              return ($n -eq 6 -and $bytes[0] -eq 0x37 -and $bytes[1] -eq 0x7A -and
+                      $bytes[2] -eq 0xBC -and $bytes[3] -eq 0xAF -and $bytes[4] -eq 0x27 -and $bytes[5] -eq 0x1C)
+            } finally { $fs.Dispose() }
           }
-          Write-Host "Qt tools dir: $tools"
-          $bin = Get-ChildItem -Path $tools -Directory -Filter 'mingw*' -ErrorAction SilentlyContinue |
-            ForEach-Object { Join-Path $_.FullName 'bin' } |
-            Where-Object { Test-Path (Join-Path $_ 'g++.exe') } |
-            Select-Object -First 1
-          if (-not $bin) { throw "Qt MinGW toolchain not found under $tools" }
-          Write-Host "Using Qt MinGW toolchain: $bin"
-          "path=$bin" >> $env:GITHUB_OUTPUT
+
+          function Get-WithFallback([string]$url, [string]$out) {
+            Write-Host "Downloading via gh-proxy: $url"
+            curl.exe -fL --connect-timeout 30 --max-time 1800 --retry 3 -o $out "${proxy}${url}"
+            if ($LASTEXITCODE -eq 0 -and (Test-Is7z $out)) { return }
+            Write-Host "gh-proxy failed or not a valid 7z, fallback to direct"
+            curl.exe -fL --connect-timeout 30 --max-time 1800 --retry 3 -o $out $url
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Is7z $out)) { throw "Download failed: $url" }
+          }
+
+          function Read-WithFallback([string]$url, [string]$out) {
+            curl.exe -fsSL --connect-timeout 20 --max-time 120 -o $out "${proxy}${url}"
+            if ($LASTEXITCODE -eq 0 -and (Select-String -Path $out -Pattern '^mingw\s*=' -Quiet)) { return }
+            curl.exe -fsSL --connect-timeout 20 --max-time 120 -o $out $url
+            if ($LASTEXITCODE -ne 0 -or -not (Select-String -Path $out -Pattern '^mingw\s*=' -Quiet)) {
+              throw "Read failed: $url"
+            }
+          }
+
+          # 1) Read libraries_version.txt from dev branch for the MinGW version/prefix
+          $verUrl = "https://raw.githubusercontent.com/${{ env.QT_TOOLS_REPO }}/${{ env.QT_TOOLS_BRANCH }}/libraries_version.txt"
+          $verFile = Join-Path $env:RUNNER_TEMP 'libraries_version.txt'
+          Read-WithFallback $verUrl $verFile
+          $verText = (Get-Content -Path $verFile -Raw)
+          $map = @{}
+          foreach ($line in ($verText -split "`n")) {
+            $clean = ($line -replace '#.*$', '').Trim()
+            if ($clean -match '^([A-Za-z0-9_]+)\s*=\s*(.+)$') {
+              $map[$Matches[1]] = $Matches[2].Trim()
+            }
+          }
+          $mingw = $map['mingw']
+          $mingwPrefix = $map['mingw_link_prefix']
+          $llvm = $map['llvm']
+          if (-not $mingw -or -not $mingwPrefix -or -not $llvm) {
+            throw "Cannot parse mingw / mingw_link_prefix / llvm from libraries_version.txt"
+          }
+          Write-Host "MinGW from libraries_version.txt: $mingw"
+          Write-Host "MinGW prefix: $mingwPrefix"
+          Write-Host "LLVM from libraries_version.txt: $llvm"
+
+          # 2) Download MinGW 13.1.0 and the matching prebuilt Qt 6.8.4 package
+          $work = Join-Path $env:RUNNER_TEMP 'qt_tools'
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          $mingw7z = Join-Path $work 'mingw.7z'
+          $qt7z = Join-Path $work 'qt.7z'
+          Get-WithFallback "$mingwPrefix/$mingw.7z" $mingw7z
+
+          $qtAsset = "${{ env.QT_VERSION }}_llvm-${llvm}_${mingw}.7z"
+          $qtUrl = "https://github.com/${{ env.QT_TOOLS_REPO }}/releases/download/qt-v${{ env.QT_VERSION }}/$qtAsset"
+          Get-WithFallback $qtUrl $qt7z
+
+          # 3) Extract: MinGW 7z -> <work>\MinGW\bin ; Qt 7z -> <work>\<QT_VERSION>\qt
+          $sevenZip = 'C:\Program Files\7-Zip\7z.exe'
+          if (-not (Test-Path $sevenZip)) { $sevenZip = '7z' }
+          & $sevenZip x -y -o"$work" "$mingw7z" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "Failed to extract MinGW" }
+          & $sevenZip x -y -o"$work" "$qt7z" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "Failed to extract Qt" }
+
+          $qtDir = Join-Path $work "${{ env.QT_VERSION }}/qt"
+          $mingwBin = Join-Path $work 'MinGW/bin'
+          if (-not (Test-Path "$qtDir/bin/qmake.exe")) {
+            $found = Get-ChildItem -Path $work -Recurse -Filter 'qmake.exe' |
+              Where-Object { $_.FullName -match '\\bin\\qmake\.exe$' } | Select-Object -First 1
+            if ($found) { $qtDir = Split-Path (Split-Path $found.FullName -Parent) -Parent }
+          }
+          foreach ($p in @("$qtDir/bin/qmake.exe", "$qtDir/bin/windeployqt.exe", "$mingwBin/g++.exe", "$mingwBin/windres.exe")) {
+            if (-not (Test-Path $p)) { throw "Expected toolchain file missing: $p" }
+          }
+          Write-Host "QT_DIR=$qtDir"
+          Write-Host "MINGW_BIN=$mingwBin"
+          "QT_DIR=$qtDir" >> $env:GITHUB_ENV
+          "MINGW_BIN=$mingwBin" >> $env:GITHUB_ENV
 
       - name: Build (CMake / Ninja / windeployqt)
         shell: cmd
-        env:
-          QT_DIR: ${{ steps.install-qt.outputs.qt-root-dir }}
-          MINGW_BIN: ${{ steps.mingw.outputs.path }}
         run: call build.bat
+
+      # Qt was built with -DFEATURE_openssl_runtime=ON; copy its runtime OpenSSL DLLs
+      # if present so the deployed app works on machines without OpenSSL installed.
+      - name: Copy bundled OpenSSL runtime DLLs (if present)
+        shell: pwsh
+        run: |
+          $dst = Join-Path $env:GITHUB_WORKSPACE 'dist/DosGameLauncher'
+          foreach ($dll in @('libcrypto-3-x64.dll', 'libssl-3-x64.dll')) {
+            foreach ($srcDir in @((Join-Path $env:QT_DIR 'bin'), (Join-Path $env:QT_DIR '../3rdParty/openssl/bin'))) {
+              $file = Join-Path $srcDir $dll
+              if (Test-Path $file) {
+                $target = Join-Path $dst $dll
+                if (-not (Test-Path $target)) { Copy-Item $file $dst -Force; Write-Host "Copied $dll from $srcDir" }
+                break
+              }
+            }
+          }
 
       - name: Package portable 7z
         shell: bash
