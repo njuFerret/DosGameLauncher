@@ -1,0 +1,65 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Qt 6.8 LTS (6.8.3 is the latest 6.8.x on the official online repository)
+      # with the win64_mingw kit + MinGW 13.1.0 toolchain. Satisfies find_package(Qt6 6.8).
+      - name: Install Qt (MinGW)
+        id: install-qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: 'win64_mingw'
+          tools: 'tools_mingw1310,qt.tools.win64_mingw1310'
+          cache: true
+          add-tools-to-path: true
+
+      - name: Build (CMake / Ninja / windeployqt)
+        shell: cmd
+        env:
+          QT_DIR: ${{ steps.install-qt.outputs.qt-root-dir }}
+        run: call build.bat
+
+      - name: Package portable 7z
+        shell: bash
+        id: pack
+        run: |
+          SEVENZIP="/c/Program Files/7-Zip/7z.exe"
+          if [ ! -f "$SEVENZIP" ]; then SEVENZIP="7z"; fi
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            NAME="DosGameLauncher-win64-portable-${GITHUB_REF#refs/tags/}.7z"
+          else
+            NAME="DosGameLauncher-win64-portable.7z"
+          fi
+          ( cd dist && "$SEVENZIP" a -t7z -mx=9 "../${NAME}" DosGameLauncher )
+          "$SEVENZIP" t "${NAME}"
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pack.outputs.name }}
+          path: ${{ steps.pack.outputs.name }}
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.pack.outputs.name }}
+          generate_release_notes: true

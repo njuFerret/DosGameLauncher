@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" width="112" height="112">
+  <rect x="0" y="0" width="112" height="112" rx="22" fill="#2f6fe4"/>
+  <circle cx="15" cy="12" r="3" fill="#ff5f57"/>
+  <circle cx="25" cy="12" r="3" fill="#febc2e"/>
+  <circle cx="35" cy="12" r="3" fill="#28c840"/>
+  <rect x="8" y="24" width="96" height="80" rx="8" fill="#111827"/>
+  <text x="16" y="52" font-family="Consolas, 'Courier New', monospace" font-size="20" font-weight="700" fill="#4ade80">C:\&gt;</text>
+  <rect x="16" y="60" width="9" height="12" rx="1" fill="#fbbf24"/>
+  <g transform="translate(40,58)">
+    <path d="M12 4 L48 4 Q56 4 58 14 L60 28 Q61 38 51 39 Q43 40 39 30 L37 26 L23 26 L21 30 Q17 40 9 39 Q-1 38 0 28 L2 14 Q4 4 12 4 Z" fill="#8b5cf6" stroke="#111827" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="14" y="14" width="14" height="4" rx="1" fill="#ffffff"/>
+    <rect x="19" y="9" width="4" height="14" rx="1" fill="#ffffff"/>
+    <circle cx="44" cy="13" r="3.2" fill="#fb7185"/>
+    <circle cx="50" cy="20" r="3.2" fill="#22d3ee"/>
+    <circle cx="38" cy="20" r="3.2" fill="#fbbf24"/>
+  </g>
+</svg>
