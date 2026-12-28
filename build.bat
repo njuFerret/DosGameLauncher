@@ -30,6 +30,17 @@ if not defined QT_DIR (
   )
 )
 
+rem Prefer the MinGW toolchain bundled with the detected Qt kit (standard Qt layout:
+rem <QtRoot>\<version>\mingw_64 -> <QtRoot>\Tools\mingw1310_64\bin), to avoid CRT
+rem mismatch with the runner's preinstalled C:\mingw64\bin.
+if not defined MINGW_BIN if defined QT_DIR (
+  for %%P in (
+    "%QT_DIR%\..\..\Tools\mingw1310_64\bin"
+    "%QT_DIR%\..\..\Tools\mingw1120_64\bin"
+  ) do (
+    if not defined MINGW_BIN if exist %%~P\g++.exe set "MINGW_BIN=%%~fP"
+  )
+)
 if not defined MINGW_BIN (
   for %%P in (
     "C:\Qt\Tools\mingw1310_64\bin"

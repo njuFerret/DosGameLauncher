@@ -267,3 +267,11 @@
 - 验证：全仓待上传文件本机绝对路径残留 = 0（`ferret@NJTech` 版权按共识保留）；CMake/qmake 源码清单一致（差异仅 qmake 显式列 6 个 miniz 头文件）；`build.bat` 与 `qmake_build.bat` 均回归成功；模拟 `.gitignore` 待上传清单 76 个文件（纯源码/构建/资源/文档/CI/许可证，无构建产物与 zip/7z）。
 - 未决风险：GitHub Actions 的 Windows Qt 环境未在本机实跑（首次推送后需关注 CI 结果）。
 
+### 修复：GitHub Actions 链接失败 `__imp___argc`（2026-12-28）
+- 现象：CI 链接 `DosGameLauncher.exe` 失败，`libQt6EntryPoint.a(qtentrypoint_win.cpp.obj): undefined reference to '__imp___argc'`，链接器用的是 `C:\mingw64\bin\g++.exe`（GCC 15.2.0，runner 预装 MSYS2 MinGW）。
+- 根因：Qt 6.8.3 官方 `win64_mingw` 库由 MinGW 13.1.0（GCC 13.1.0）编译；`build.bat` 未显式指定 `MINGW_BIN` 时回退到 `where g++.exe`，命中 PATH 中 runner 预装的 GCC 15.2.0，CRT 符号不兼容导致链接失败。
+- 修复：
+  - `.github/workflows/build.yml` 新增「Locate Qt MinGW toolchain」步骤（从 `IQTA_TOOLS` 或 `qt-root-dir` 推导 Qt 配套 `Tools\mingw1310_64\bin`），并把 `MINGW_BIN` 显式传给 `build.bat`；
+  - `build.bat` 新增基于 `QT_DIR` 推导 Qt 配套工具链的探测（`<QtRoot>\Tools\mingw1310_64\bin`），优先级高于 `C:\mingw64\bin` 与 PATH 兜底；`MINGW_BIN` 前置到 PATH 后 CMake 的 gcc/g++/windres 均命中同一套工具链。
+- 验证：本地 `build.bat` 回归成功（CMake 配置/编译/链接/部署全通过）。
+

@@ -29,10 +29,32 @@ jobs:
           cache: true
           add-tools-to-path: true
 
+      # Use the MinGW 13.1.0 toolchain shipped with Qt, NOT the runner's preinstalled
+      # C:\mingw64\bin (GCC 15.2.0), whose CRT is incompatible with Qt's mingw_64 libs
+      # (would fail linking libQt6EntryPoint.a with undefined reference to __imp___argc).
+      - name: Locate Qt MinGW toolchain
+        shell: pwsh
+        id: mingw
+        run: |
+          $tools = $env:IQTA_TOOLS
+          if (-not $tools) {
+            $qtRoot = "${{ steps.install-qt.outputs.qt-root-dir }}"
+            $tools = Join-Path (Split-Path (Split-Path $qtRoot -Parent) -Parent) 'Tools'
+          }
+          Write-Host "Qt tools dir: $tools"
+          $bin = Get-ChildItem -Path $tools -Directory -Filter 'mingw*' -ErrorAction SilentlyContinue |
+            ForEach-Object { Join-Path $_.FullName 'bin' } |
+            Where-Object { Test-Path (Join-Path $_ 'g++.exe') } |
+            Select-Object -First 1
+          if (-not $bin) { throw "Qt MinGW toolchain not found under $tools" }
+          Write-Host "Using Qt MinGW toolchain: $bin"
+          "path=$bin" >> $env:GITHUB_OUTPUT
+
       - name: Build (CMake / Ninja / windeployqt)
         shell: cmd
         env:
           QT_DIR: ${{ steps.install-qt.outputs.qt-root-dir }}
+          MINGW_BIN: ${{ steps.mingw.outputs.path }}
         run: call build.bat
 
       - name: Package portable 7z
