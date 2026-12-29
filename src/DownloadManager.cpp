@@ -150,6 +150,7 @@ ExtractResult DownloadManager::extractAndPrepare(const Game &g, const QString &z
     return r;
 }
 
+/** @brief 将解压结果登记为已安装，并立即记录文件清单基线。 */
 static void commitInstall(const Game &g, const ExtractResult &r)
 {
     InstalledGame ig;
@@ -164,8 +165,10 @@ static void commitInstall(const Game &g, const ExtractResult &r)
     InstallStore::instance().recordManifest(g.identifier);
 }
 
-// After a successful install: keep the downloaded package under <cache>/zips/<downloaded name>
-// when the "keep game zips" option is enabled (default), otherwise delete the temp file.
+/**
+ * @brief 安装成功后处理临时 zip：开启「保留游戏 zip」时移入 <cache>/zips/<下载文件名>，
+ *        否则删除；跨卷时退回复制并删除原文件。
+ */
 static void finishTempZip(const QString &tmpZip)
 {
     if (!AppSettings::instance().keepGameZips()) {

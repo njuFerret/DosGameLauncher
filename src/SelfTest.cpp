@@ -35,6 +35,7 @@ void log(const QString &line)
     g_log += line + QLatin1Char('\n');
 }
 
+/** @brief 记录一条自检断言结果，失败时累加 g_fail。 */
 void check(bool cond, const QString &what, const QString &detail = QString())
 {
     if (cond) {
@@ -45,6 +46,7 @@ void check(bool cond, const QString &what, const QString &detail = QString())
     }
 }
 
+/** @brief 同步等待某游戏完成下载/校验/安装（嵌套事件循环 + 3 分钟超时）。 */
 bool downloadGameSync(const QString &id, QString *err)
 {
     const Game *g = MetadataStore::instance().find(id);

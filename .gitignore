@@ -44,6 +44,11 @@ object_script.*
 # Icon generator binary
 /tools/gen_icon.exe
 
+# Generated Doxygen API docs
+/docs/doxygen/
+/DoxygenLayout.xml
+/DoxygenLayout.xml.bak
+
 # IDE / local workspace
 .vscode/
 .idea/

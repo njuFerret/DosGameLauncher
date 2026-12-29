@@ -9,7 +9,7 @@ struct Boundary {
     QChar letter;
 };
 
-// GB2312 level-1 Chinese characters are sorted by pinyin.
+/** @brief GB2312 一级汉字按拼音排序，各首字母区间的起始机内码。 */
 const unsigned short kBounds[] = {
     0xB0A1, 0xB0C5, 0xB2C1, 0xB4EE, 0xB6E8, 0xB7A2, 0xB8C1, 0xB9FE,
     0xBBEF, 0xBFA6, 0xC0AC, 0xC2B8, 0xC4C3, 0xC5B6, 0xC5F4, 0xC6DA,
@@ -17,6 +17,7 @@ const unsigned short kBounds[] = {
 };
 const char kLetters[] = "abcdefghjklmnopqrstwxyz";
 
+/** @brief 将 GBK 双字节机内码通过边界表映射为拼音首字母；越界返回空字符。 */
 QChar initialForGbk(unsigned short code)
 {
     if (code < 0xB0A1 || code > 0xD7F9) return QChar();

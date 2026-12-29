@@ -20,6 +20,7 @@
 
 namespace {
 
+/** @brief 将 QImage 编码为 PNG 字节数组。 */
 QByteArray encodePng(const QImage &img)
 {
     QByteArray bytes;
@@ -29,7 +30,11 @@ QByteArray encodePng(const QImage &img)
     return bytes;
 }
 
-// Writes a multi-image ICO containing PNG-compressed entries (supported since Windows Vista).
+/**
+ * @brief 写出包含 PNG 压缩条目的多尺寸 ICO（Windows Vista 起支持）。
+ * @param path 目标 .ico 路径；images 各尺寸图像。
+ * @return 写入成功返回 true。
+ */
 bool writeIco(const QString &path, const QList<QImage> &images)
 {
     struct Entry {
@@ -72,6 +77,7 @@ bool writeIco(const QString &path, const QList<QImage> &images)
     return n == out.size();
 }
 
+/** @brief 由游戏名哈希生成 256x256 渐变圆角占位图标，中心绘制名称首字。 */
 QImage placeholderIcon(const QString &name)
 {
     QImage img(256, 256, QImage::Format_ARGB32);

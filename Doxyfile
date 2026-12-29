@@ -1,0 +1,39 @@
+# Doxygen configuration for DosGameLauncher
+# Generate API docs: doxygen Doxyfile
+# Output: docs/doxygen/html/index.html (ignored by git)
+
+PROJECT_NAME           = "DosGameLauncher"
+PROJECT_NUMBER         = "1.0.0"
+PROJECT_BRIEF          = "中文 DOS 游戏启动器（Qt 6 / C++17）"
+OUTPUT_LANGUAGE        = Chinese
+INPUT_ENCODING         = UTF-8
+
+OUTPUT_DIRECTORY       = docs/doxygen
+CREATE_SUBDIRS         = NO
+FULL_PATH_NAMES        = NO
+STRIP_FROM_PATH        = .
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = NO
+
+INPUT                  = src
+RECURSIVE              = YES
+EXCLUDE                = build build_qmake dist dist_qmake third_party
+FILE_PATTERNS          = *.h *.cpp
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+
+# Only documented entities, but include private/static helpers that have Doxygen comments
+EXTRACT_ALL            = NO
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+EXTRACT_LOCAL_CLASSES  = YES
+JAVADOC_AUTOBRIEF      = YES
+QT_AUTOBRIEF           = YES
+MARKDOWN_SUPPORT       = YES
+
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+GENERATE_RTF           = NO
+GENERATE_MAN           = NO
+GENERATE_XML           = NO

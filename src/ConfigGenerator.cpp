@@ -13,6 +13,7 @@
 
 namespace {
 
+/** @brief 内置 DOSBox-X 基线配置，作为所有游戏配置的起点。 */
 const char *kBaseConf = R"CONF([sdl]
 autolock=true
 fullscreen=false
@@ -103,12 +104,18 @@ keyboardlayout=auto
 ipx=false
 )CONF";
 
+/** @brief 解析后的 DOSBox-X 配置：保留节顺序、键值对顺序与 [autoexec] 行列表。 */
 struct ParsedConf {
     QStringList sectionOrder;
     QMap<QString, QList<QPair<QString, QString>>> sections; // section -> ordered key/value pairs
     QStringList autoexec;
 };
 
+/**
+ * @brief 轻量 INI 解析：节名与键名转小写，忽略注释与空行，[autoexec] 单独收集。
+ * @param text 配置全文。
+ * @return 解析结果 ParsedConf。
+ */
 ParsedConf parseConf(const QString &text)
 {
     ParsedConf out;
@@ -146,6 +153,7 @@ ParsedConf parseConf(const QString &text)
     return out;
 }
 
+/** @brief 设置某节某键的值；键不存在时追加，节不存在时新建。 */
 void setKey(ParsedConf &c, const QString &section, const QString &key, const QString &value)
 {
     if (!c.sections.contains(section)) {
@@ -159,6 +167,7 @@ void setKey(ParsedConf &c, const QString &section, const QString &key, const QSt
     list.append({key, value});
 }
 
+/** @brief 读取某节某键的值，找到返回 true 并写入 value。 */
 bool getKey(const ParsedConf &c, const QString &section, const QString &key, QString *value)
 {
     if (!c.sections.contains(section)) return false;
@@ -168,6 +177,7 @@ bool getKey(const ParsedConf &c, const QString &section, const QString &key, QSt
     return false;
 }
 
+/** @brief 在 baseDir 下按大小写不敏感逐级解析相对路径，返回实际存在的路径。 */
 QString resolveCaseInsensitive(const QString &baseDir, const QString &rel)
 {
     QString cur = baseDir;
@@ -188,6 +198,7 @@ QString resolveCaseInsensitive(const QString &baseDir, const QString &rel)
     return QDir::cleanPath(cur);
 }
 
+/** @brief 按空格/制表符切分 autoexec 命令行为 token，支持双引号包裹含空格的路径。 */
 QStringList tokenizeLine(const QString &line)
 {
     QStringList tokens;
@@ -211,11 +222,13 @@ QStringList tokenizeLine(const QString &line)
     return tokens;
 }
 
+/** @brief 将绝对路径转为原生分隔符并用双引号包裹，供 autoexec 使用。 */
 QString quotePath(const QString &absPath)
 {
     return QStringLiteral("\"%1\"").arg(QDir::toNativeSeparators(absPath));
 }
 
+/** @brief 将 autoexec 中的相对路径 token 解析为 gameRoot 下的绝对路径。 */
 QString resolveRelativeToken(const QString &token, const QString &gameRoot)
 {
     QString rel = token;

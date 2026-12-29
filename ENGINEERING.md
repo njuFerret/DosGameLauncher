@@ -661,3 +661,15 @@ exit
 - **DOSBox-X**（运行时下载，不随源码分发）：GPL-2.0，作为独立可执行文件由启动器以子进程方式调用，不进行链接。
 - **Qt 6.8.4**：LGPL-3.0（动态链接，`windeployqt` 部署运行库）。
 - 游戏数据与封面版权归原仓库及各游戏权利人所有，本工具仅做启动与下载封装。
+
+## 21. 开发文档与 Doxygen API 文档
+
+- 技术选型依据、实现原理、文件格式字段级规范、关键流程时序与 Qt/C++ 机制速览见 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)（本文侧重工程结构、构建与维护，两者互补）。
+- 源码已按 Doxygen 风格注释（`/** @brief ... @param ... @return ... */`），根目录提供 `Doxyfile`（`OUTPUT_LANGUAGE = Chinese`、`UTF-8`、仅 HTML、排除构建目录与 `third_party`）。生成命令：
+
+```bat
+doxygen Doxyfile
+rem 或指定本机路径：D:\Dev\doxygen\doxygen.exe Doxyfile
+```
+
+生成的 HTML 位于 `docs/doxygen/html/index.html`，该目录已加入 `.gitignore` 不入库。

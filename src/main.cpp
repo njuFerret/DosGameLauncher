@@ -22,8 +22,12 @@
 #include "ui/FirstRunDialog.h"
 #include "ui/SettingsDialog.h"
 
-// Shortcut mode: Launcher.exe --launch "<identifier>"
-// Starts DOSBox-X directly (no main window), backs up saves on exit.
+/**
+ * @brief 快捷方式直启模式（--launch "<identifier>"）。
+ * @details 不显示主窗口，直接启动 DOSBox-X；在其退出后备份存档。
+ * @param identifier 要启动的游戏标识。
+ * @return 成功返回 0，失败返回 1。
+ */
 static int runLaunchMode(const QString &identifier)
 {
     QString err;

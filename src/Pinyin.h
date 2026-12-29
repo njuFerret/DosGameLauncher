@@ -1,6 +1,8 @@
 #pragma once
 #include <QString>
 
-// Returns lowercase pinyin initials for Chinese text (GB2312 boundary method),
-// ASCII letters/digits are kept as-is, other characters are skipped.
+/**
+ * @brief 返回中文文本的小写拼音首字母（GB2312 边界法）。
+ * @details ASCII 字母/数字原样保留为小写，其余字符跳过。
+ */
 QString pinyinInitials(const QString &text);

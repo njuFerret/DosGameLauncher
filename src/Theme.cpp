@@ -39,6 +39,7 @@ protected:
     }
 };
 
+/** @brief 将 QColor 转为 "#RRGGBB" 十六进制文本供 QSS 使用。 */
 QString hex(const QColor &c)
 {
     return c.name(QColor::HexRgb);

@@ -200,8 +200,10 @@ qmake_build.bat             qmake + mingw32-make + windeployqt 一键构建
 .github/workflows/toolchain_version.txt   CI 工具链版本配置（Qt / LLVM / MinGW 版本与下载源）
 README.md                   本文件
 ENGINEERING.md              详细工程说明（架构、模块、算法、文件格式、扩展指南）
+docs/DEVELOPMENT.md         开发文档（技术原理、文件格式字段级规范、关键流程时序、Qt/C++ 机制速览）
 docs/decisions.md           需求盘问决策记录
 docs/screenshots/           界面截图
+Doxyfile                    Doxygen 配置（生成中文 HTML API 文档）
 LICENSE                     MIT 许可证
 THIRD_PARTY_NOTICES.md      第三方组件与授权说明
 .gitignore                  忽略构建产物与运行时目录
@@ -214,6 +216,11 @@ GitHub Actions 从 [njuFerret/qt6_mingw_build](https://github.com/njuFerret/qt6_
 ### 从仓库源码编译
 
 直接 `git clone` 本仓库（或下载 Source code 归档），解压到任意**纯英文**路径（避免编译工具链对中文路径的兼容问题），然后按上文「[从源码构建](#从源码构建)」设置 `QT_DIR` / `MINGW_BIN` / `CMAKE_BIN`（或使用自动探测）并运行 `build.bat` / `qmake_build.bat`。仓库不含任何 `build/`、`dist/`、运行时数据。
+
+### 开发文档与 API 文档生成
+
+- 技术原理、文件格式字段级规范、关键流程时序与 Qt/C++ 机制速览见 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)；工程结构与扩展维护见 [`ENGINEERING.md`](ENGINEERING.md)。
+- 源码已按 Doxygen 风格注释，安装 Doxygen 后在仓库根目录执行 `doxygen Doxyfile`（本机如 `D:\Dev\doxygen\doxygen.exe Doxyfile`），即可在 `docs/doxygen/html/index.html` 生成中文 HTML API 文档；生成目录已加入 `.gitignore`，不入库。
 
 ## 已知限制
 

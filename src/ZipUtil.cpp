@@ -10,6 +10,7 @@
 
 namespace {
 
+/** @brief 将 miniz 错误码翻译为中文说明。 */
 QString zipErrorText(int err)
 {
     switch (err) {
@@ -27,6 +28,10 @@ QString zipErrorText(int err)
     }
 }
 
+/**
+ * @brief 校验并规范化 zip 条目相对路径，防范 Zip Slip（路径穿越）。
+ * @return 路径安全时返回 true 并写入 clean；含绝对路径、盘符或 ".." 时返回 false。
+ */
 bool safeRelativePath(const QString &name, QString *clean)
 {
     QString n = name;
@@ -43,9 +48,11 @@ bool safeRelativePath(const QString &name, QString *clean)
     return true;
 }
 
-// miniz's file helpers use narrow fopen(), which fails on non-ASCII Windows paths
-// (e.g. a Chinese zip file name or a program folder containing Chinese characters).
-// Open the archive with the wide-character fopen and let miniz read through that FILE*.
+/**
+ * @brief 用宽字符 _wfopen 打开 zip，支持中文文件名与中文安装目录。
+ * @details miniz 自带文件助手使用窄 fopen()，在 Windows 非 ASCII 路径下会失败；
+ *          这里先以宽字符打开 FILE*，再交给 miniz 通过 mz_zip_reader_init_cfile 读取。
+ */
 FILE *openZipFile(const QString &zipPath, QString *err)
 {
     const QString native = QDir::toNativeSeparators(zipPath);
@@ -54,6 +61,7 @@ FILE *openZipFile(const QString &zipPath, QString *err)
     return fp;
 }
 
+/** @brief 在已打开的 FILE* 上初始化 miniz zip 读取器。 */
 bool openArchive(mz_zip_archive &za, FILE *fp, QString *err)
 {
     memset(&za, 0, sizeof(za));
@@ -64,8 +72,10 @@ bool openArchive(mz_zip_archive &za, FILE *fp, QString *err)
     return true;
 }
 
-// Stream one entry to disk through QFile (Unicode-safe destination path) while miniz
-// verifies the entry's CRC32 on the fly.
+/**
+ * @brief miniz 解压写盘回调：通过 QFile 写入（Unicode 安全目标路径），同时由 miniz 校验 CRC32。
+ * @return 实际写入字节数，短写返回 0 以触发解压失败。
+ */
 size_t writeFileCallback(void *pOpaque, mz_uint64 /*file_ofs*/, const void *pBuf, size_t n)
 {
     QFile *file = static_cast<QFile *>(pOpaque);
@@ -73,6 +83,7 @@ size_t writeFileCallback(void *pOpaque, mz_uint64 /*file_ofs*/, const void *pBuf
     return written == qint64(n) ? n : 0;
 }
 
+/** @brief 将指定条目解压到 destPath，失败时删除残留文件。 */
 bool extractEntry(mz_zip_archive &za, mz_uint index, const QString &destPath)
 {
     QDir().mkpath(QFileInfo(destPath).absolutePath());

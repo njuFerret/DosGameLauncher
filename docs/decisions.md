@@ -284,3 +284,28 @@
 - 后续调整：将 `toolchain_version.txt` 移至 `.github/workflows/` 目录（与 workflow 同目录），同步更新 workflow 读取路径与 README 说明。
 - 验证：Python 模拟版本解析与 URL 拼接，与 Release 实际资产完全一致；YAML 结构平平无 TAB/行尾空格；无本机路径残留。本地构建脚本未改。待推送后 CI 实跑验证。
 
+### 需求盘问：编写详细开发文档 + Doxygen 源码注释（2026-12-29）
+第一轮决策：
+- Q1 载体：**A** 新建独立 `docs/DEVELOPMENT.md`，聚焦「技术原理 + 文件格式规范」，与 `ENGINEERING.md`（工程结构/构建/维护）分工、交叉引用不重复。
+- Q2 范围：**A** 以「技术选型与实现原理 + 全部文件格式规范」为主干，辅以关键流程（启动链路、下载校验、安装、配置生成）的时序/数据流。
+- Q3 文件格式颗粒度：**A** 字段级规范（字段名/类型/必填/取值/编码）+ 真实样例片段 + 读写时机与校验规则。
+- Q4 呈现方式：**C** 文字 + Mermaid 图 + 源码定位（标注类/函数与文件，用类名/函数名而非行号，避免代码变动失效）。
+- Q5 语言与读者：**A** 简体中文，面向维护者/二次开发者，术语保留英文原词；**补充受众：Qt 及 C++ 学习者**（需兼顾教学性，对 Qt/C++ 关键机制做适度解释）。
+- Q6 交付：**A** 只写本地文件，不碰 git（由用户决定何时提交推送）。
+- 新增需求：**在源代码中对函数用 Doxygen 风格注释，可直接生成文档**（待下一轮确定覆盖范围、配置与粒度）。
+- 事实摸底：现有 `ENGINEERING.md` 663 行/20 章（1.1 技术栈表、第 16 节 12 类文件格式汇总表）；源码现为普通 `//` 英文注释、无 Doxygen 标记、无 Doxyfile。
+
+第二轮决策（Doxygen 源码注释与教学性）：
+- Q1 覆盖范围：**A** `src/` 全部头/源文件的公开类/结构体/枚举、公有方法、关键私有算法函数；`third_party/miniz` 不动。
+- Q2 生成配置：**A** 新增根目录 `Doxyfile`（`OUTPUT_LANGUAGE = Chinese`、`GENERATE_HTML = YES`、UTF-8，排除 build/dist/third_party，输出到 `docs/doxygen/` 并加入 `.gitignore`），README/ENGINEERING 附一行生成命令。
+- Q3 注释语言与粒度：**A** 中文注释，每函数含 `@brief` + 必要 `@param`/`@return`/`@note`/`@see`，类含 `@brief`。
+- Q4 教学性内容：**A** 在 `docs/DEVELOPMENT.md` 设「Qt / C++ 关键机制速览」专章，结合本项目真实代码讲，供 Qt/C++ 学习者按需跳读。
+- Q5 已有 `//` 注释：**A** 保留内容并升级为 Doxygen 标记（`/**`/`///`/`@brief`），必要时中文化。
+- Q6 生成验证：**A** 用本机 Doxygen 实测生成；用户提供路径 `D:\Dev\doxygen\doxygen.exe`，版本 1.18.0。
+
+实现与验证（2026-12-29）：
+- 新增 `docs/DEVELOPMENT.md`（644 行）：技术总览与选型依据、9 节核心技术原理、15 节文件格式字段级规范（含真实样例/读写时机/校验）、5 张 Mermaid 时序/流程图、Qt/C++ 12 项机制速览、Doxygen 生成说明、源码索引；与 `ENGINEERING.md` 交叉引用不重复。
+- `src/` 全部 22 个头文件 + 关键实现（`main.cpp`、`ZipUtil.cpp`、`ConfigGenerator.cpp`、`DownloadManager.cpp`、`ShortcutManager.cpp`、`Pinyin.cpp`、`SelfTest.cpp`、`Theme.cpp`）补中文 Doxygen 注释：151 个 `/** */` 块 + 211 条 `///` 成员注释；`third_party/miniz` 未动。
+- 新增根目录 `Doxyfile`（Chinese/UTF-8/HTML-only，排除 build/dist/third_party，输出 `docs/doxygen/`）；`.gitignore` 忽略 `/docs/doxygen/` 与 `DoxygenLayout.xml*`；README 与 ENGINEERING 附生成命令与文档指引。
+- 验证：`D:\Dev\doxygen\doxygen.exe Doxyfile` 实测生成 280 文件、零告警、中文首页标题正常；CMake 与 qmake 两套构建均回归通过；`docs/doxygen/` 已被 git 忽略。未碰 git（不 commit/push）。
+
